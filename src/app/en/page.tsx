@@ -5,6 +5,7 @@ import { Metadata } from "next";
 import { Box } from "@chakra-ui/react";
 import { MainLayout } from "../../components/MainLayout";
 import CalendarEventsStatic from "../../components/CalendarEventsStatic";
+import { getUpcomingEvents } from "../../lib/event-time";
 import { DEFAULT_DESCRIPTION_EN } from "../../types/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -85,6 +86,8 @@ export default async function HomePage() {
     );
   }
 
+  const initialEvents = getUpcomingEvents(events);
+
   const body = page.body.En || "";
   const marker = "<!-- CALENDAR_EVENTS -->";
   const markerIndex = body.indexOf(marker);
@@ -112,7 +115,11 @@ export default async function HomePage() {
           marginBottom: "1rem",
         }}
       >
-        <CalendarEventsStatic language={lang} events={events} />
+        <CalendarEventsStatic
+          language={lang}
+          events={events}
+          initialEvents={initialEvents}
+        />
       </Box>
       {afterContent && (
         <ReactMarkdown remarkPlugins={[remarkGfm]}>

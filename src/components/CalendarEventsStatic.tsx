@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Box, Stack } from "@chakra-ui/react";
 import { Language } from "../utils";
 import CalendarEventMinimal from "./CalendarEventMinimal";
-import { parseISO } from "date-fns";
+import type { CalendarEventWithStatus } from "../lib/event-time";
+import { getUpcomingEvents } from "../lib/event-time";
 
 interface CalendarEventData {
   documentId: string;
@@ -21,13 +22,17 @@ interface CalendarEventData {
   hidden: boolean;
 }
 
-interface CalendarEventProps extends CalendarEventData {
-  status: "active" | "past" | "upcoming";
-}
+type CalendarEventProps = CalendarEventWithStatus<CalendarEventData>;
 
 interface CalendarEventsStaticProps {
   language: Language;
   events: CalendarEventData[];
+  /**
+   * Events filtered at build time. The static export renders this list, so the
+   * first client render matches the server HTML. The effect below then applies
+   * the visitor's clock and can drop events that ended since the build.
+   */
+  initialEvents: CalendarEventProps[];
   showAll?: boolean;
   maxEvents?: number;
 }
@@ -35,31 +40,17 @@ interface CalendarEventsStaticProps {
 export default function CalendarEventsStatic({
   language,
   events,
+  initialEvents,
   showAll = false,
   maxEvents = 5,
 }: CalendarEventsStaticProps) {
-  const [filtered] = useState<CalendarEventProps[]>(() => {
-    const now = new Date();
-    const upcoming = events
-      .filter((event) => {
-        const start = parseISO(event.start_date);
-        const end = event.end_date ? parseISO(event.end_date) : start;
-        return end >= now;
-      })
-      .map((event): CalendarEventProps => {
-        const now = new Date();
-        const start = parseISO(event.start_date);
-        const end = event.end_date ? parseISO(event.end_date) : start;
-        const status: CalendarEventProps["status"] =
-          now >= start && now <= end
-            ? "active"
-            : now < start
-              ? "upcoming"
-              : "past";
-        return { ...event, status };
-      });
-    return showAll ? upcoming : upcoming.slice(0, maxEvents);
-  });
+  const [upcoming, setUpcoming] = useState<CalendarEventProps[]>(initialEvents);
+
+  useEffect(() => {
+    setUpcoming(getUpcomingEvents(events));
+  }, [events]);
+
+  const filtered = showAll ? upcoming : upcoming.slice(0, maxEvents);
 
   if (filtered.length === 0) {
     return (
