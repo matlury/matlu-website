@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Box, Stack } from "@chakra-ui/react";
 import { Language } from "../utils";
 import CalendarEventMinimal from "./CalendarEventMinimal";
 import type { CalendarEventWithStatus } from "../lib/event-time";
 import { getUpcomingEvents } from "../lib/event-time";
+import { useHydrated } from "../hooks/useHydrated";
 
 interface CalendarEventData {
   documentId: string;
@@ -29,8 +29,9 @@ interface CalendarEventsStaticProps {
   events: CalendarEventData[];
   /**
    * Events filtered at build time. The static export renders this list, so the
-   * first client render matches the server HTML. The effect below then applies
-   * the visitor's clock and can drop events that ended since the build.
+   * first client render matches the server HTML. After hydration the list is
+   * recomputed with the visitor's clock, which drops events that ended since
+   * the build.
    */
   initialEvents: CalendarEventProps[];
   showAll?: boolean;
@@ -44,11 +45,10 @@ export default function CalendarEventsStatic({
   showAll = false,
   maxEvents = 5,
 }: CalendarEventsStaticProps) {
-  const [upcoming, setUpcoming] = useState<CalendarEventProps[]>(initialEvents);
-
-  useEffect(() => {
-    setUpcoming(getUpcomingEvents(events));
-  }, [events]);
+  // `useHydrated` is false while hydrating, so the first client render reuses
+  // the build-time list and matches the server HTML.
+  const hydrated = useHydrated();
+  const upcoming = hydrated ? getUpcomingEvents(events) : initialEvents;
 
   const filtered = showAll ? upcoming : upcoming.slice(0, maxEvents);
 
